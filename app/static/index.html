@@ -1,0 +1,682 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OpenRouter Routing Lab</title>
+<style>
+:root{
+  --bg:#0c0e12;--panel:#14171d;--panel2:#1a1e26;--line:#262b35;--text:#e6e8ec;--dim:#8b93a3;--faint:#5b6372;
+  --acc:#6b8cff;--acc2:#9db1ff;--ok:#3ecf8e;--warn:#f5b041;--bad:#ff6b6b;
+  --l0:#6b8cff;--l1:#3ecf8e;--l2:#f5b041;--l3:#e07bff;
+  --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  --sans:Inter,ui-sans-serif,system-ui,-apple-system,Segoe UI,Roboto,sans-serif;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--text);font:14px/1.45 var(--sans)}
+button,input,select,textarea{font:inherit;color:inherit}
+header{display:flex;align-items:center;gap:16px;padding:14px 22px;border-bottom:1px solid var(--line);position:sticky;top:0;background:rgba(12,14,18,.94);backdrop-filter:blur(6px);z-index:20}
+header h1{font-size:16px;margin:0;font-weight:650;letter-spacing:.2px}
+header h1 span{color:var(--dim);font-weight:450}
+header .sp{flex:1}
+.pill{font:12px var(--mono);padding:3px 8px;border-radius:999px;border:1px solid var(--line);color:var(--dim)}
+.pill.ok{color:var(--ok);border-color:#1f5a40}.pill.bad{color:var(--bad);border-color:#6a2b2b}
+main{padding:18px 22px 60px;max-width:1900px;margin:0 auto}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px}
+.btn{background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:7px 12px;cursor:pointer}
+.btn:hover{border-color:#3a4150}
+.btn.primary{background:var(--acc);border-color:var(--acc);color:#0b0d12;font-weight:650}
+.btn.primary:hover{background:var(--acc2)}
+.btn.sm{padding:4px 9px;font-size:12px}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+label.k{display:block;font-size:11px;text-transform:uppercase;letter-spacing:.6px;color:var(--faint);margin:0 0 4px}
+input[type=text],input[type=number],select,textarea{width:100%;background:#0f1217;border:1px solid var(--line);border-radius:7px;padding:7px 9px;outline:none}
+input:focus,select:focus,textarea:focus{border-color:var(--acc)}
+textarea{resize:vertical;font:13.5px/1.5 var(--sans)}
+.row{display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap}
+.grow{flex:1;min-width:140px}
+
+/* composer */
+#composer{padding:14px;display:grid;grid-template-columns:1fr 300px;gap:14px}
+#composer .side{display:flex;flex-direction:column;gap:10px}
+#prompt{min-height:92px}
+#sys{min-height:50px;font-size:12.5px}
+.presets{display:flex;gap:6px;flex-wrap:wrap}
+.chip{font-size:12px;padding:4px 10px;border-radius:999px;border:1px solid var(--line);background:transparent;cursor:pointer;color:var(--dim)}
+.chip:hover{color:var(--text);border-color:#3a4150}
+.chip.on{color:var(--text);border-color:var(--acc);background:rgba(107,140,255,.12)}
+details>summary{cursor:pointer;color:var(--dim);font-size:12.5px;list-style:none}
+details>summary::before{content:"▸ ";}
+details[open]>summary::before{content:"▾ ";}
+
+/* lanes */
+#lanes{display:grid;gap:14px;margin-top:14px}
+.lane{display:flex;flex-direction:column;min-width:0;border-top:3px solid var(--lc)}
+.lane .hd{display:flex;align-items:center;gap:8px;padding:10px 12px 6px}
+.lane .hd .dot{width:10px;height:10px;border-radius:50%;background:var(--lc);flex:none}
+.lane .hd input{background:transparent;border:none;padding:2px 0;font-weight:650;font-size:14px}
+.lane .cfg{padding:4px 12px 10px;display:grid;gap:8px}
+.seg{display:flex;border:1px solid var(--line);border-radius:7px;overflow:hidden}
+.seg button{flex:1;background:transparent;border:none;padding:6px;cursor:pointer;color:var(--dim);font-size:12.5px}
+.seg button.on{background:var(--panel2);color:var(--text)}
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.g3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}
+.chk{display:flex;align-items:center;gap:6px;font-size:12.5px;color:var(--dim);cursor:pointer}
+.sub{border:1px solid var(--line);border-radius:8px;padding:8px;display:grid;gap:8px;background:#11141a}
+.hint{font-size:11.5px;color:var(--faint)}
+.warn{font-size:12px;color:var(--warn)}
+
+/* results */
+.tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:1px;background:var(--line);border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.tile{background:var(--panel);padding:8px 10px;min-width:0}
+.tile .t{font-size:10.5px;text-transform:uppercase;letter-spacing:.6px;color:var(--faint)}
+.tile .v{font:600 14px var(--mono);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tile .s{font:11px var(--mono);color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tile.wide{grid-column:span 2}
+.tabs{display:flex;gap:2px;padding:6px 10px 0;border-bottom:1px solid var(--line)}
+.tabs button{white-space:nowrap;background:transparent;border:none;border-bottom:2px solid transparent;padding:6px 9px;color:var(--dim);cursor:pointer;font-size:12.5px}
+.tabs button.on{color:var(--text);border-bottom-color:var(--lc)}
+.pane{padding:12px;min-height:180px;max-height:520px;overflow:auto;flex:1}
+.out{white-space:pre-wrap;word-wrap:break-word;font-size:13.5px}
+.out .reason{color:var(--faint);font-style:italic;border-left:2px solid var(--line);padding-left:8px;margin-bottom:10px;white-space:pre-wrap;max-height:160px;overflow:auto}
+pre.json{margin:0;font:12px/1.5 var(--mono);color:#c9d1e0;white-space:pre-wrap;word-break:break-all}
+.status{font:12px var(--mono);color:var(--dim);padding:0 12px 8px}
+.status.err{color:var(--bad)}
+.spin{display:inline-block;width:10px;height:10px;border:2px solid var(--line);border-top-color:var(--lc);border-radius:50%;animation:sp .8s linear infinite;vertical-align:-1px;margin-right:6px}
+@keyframes sp{to{transform:rotate(360deg)}}
+table.t{width:100%;border-collapse:collapse;font-size:12.5px}
+table.t th{text-align:left;font-weight:500;color:var(--faint);font-size:11px;text-transform:uppercase;letter-spacing:.5px;padding:5px 6px;border-bottom:1px solid var(--line)}
+table.t td{padding:5px 6px;border-bottom:1px solid #1d2129;font-family:var(--mono);font-size:12px}
+table.t tr.sel td{background:rgba(62,207,142,.10);color:var(--ok)}
+.kv{display:grid;grid-template-columns:110px 1fr;gap:4px 10px;font-size:12.5px;margin-bottom:12px}
+.kv div:nth-child(odd){color:var(--faint)}
+.kv div:nth-child(even){font-family:var(--mono);word-break:break-word}
+h4{margin:14px 0 6px;font-size:12px;text-transform:uppercase;letter-spacing:.6px;color:var(--dim);font-weight:600}
+h4:first-child{margin-top:0}
+.cand{display:flex;flex-wrap:wrap;gap:5px}
+.cand span{font:11.5px var(--mono);padding:2px 7px;border:1px solid var(--line);border-radius:5px;color:var(--dim)}
+.cand span.sel{border-color:var(--ok);color:var(--ok)}
+
+/* compare */
+#compare{margin-top:14px;padding:14px}
+#compare h3{margin:0 0 10px;font-size:14px}
+.bar{height:8px;border-radius:4px;background:var(--lc);min-width:2px}
+.barcell{display:flex;align-items:center;gap:8px}
+.barcell .bv{width:120px;text-align:right;flex:none;white-space:nowrap}
+.badge{font:10.5px var(--sans);padding:1px 6px;border-radius:4px;margin-left:6px;background:rgba(62,207,142,.15);color:var(--ok)}
+#history{margin-top:14px;padding:14px}
+.toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:var(--panel2);border:1px solid var(--line);padding:8px 14px;border-radius:8px;font-size:13px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:50}
+.toast.on{opacity:1}
+@media (max-width:1100px){#composer{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<header>
+  <h1>OpenRouter Routing Lab <span>· one prompt, several routing strategies</span></h1>
+  <div class="sp"></div>
+  <span id="keyPill" class="pill">checking key…</span>
+  <span id="spendPill" class="pill" title="Spend this browser session">session $0.0000</span>
+  <button class="btn sm" id="exportBtn" title="Download lanes + prompt as JSON">Export</button>
+  <button class="btn sm" id="importBtn">Import</button>
+  <input type="file" id="importFile" accept="application/json" hidden>
+</header>
+
+<main>
+  <section id="composer" class="card">
+    <div>
+      <div class="row" style="margin-bottom:8px;justify-content:space-between">
+        <div>
+          <label class="k">Task presets</label>
+          <div class="presets" id="taskPresets"></div>
+        </div>
+      </div>
+      <label class="k" for="prompt">Prompt</label>
+      <textarea id="prompt" placeholder="Type a prompt, or pick a task preset…   (Ctrl/⌘ + Enter runs every lane)"></textarea>
+      <details style="margin-top:8px">
+        <summary>System prompt</summary>
+        <textarea id="sys" style="margin-top:6px" placeholder="Optional system message sent to every lane"></textarea>
+      </details>
+    </div>
+    <div class="side">
+      <div>
+        <label class="k">Lane presets</label>
+        <div class="presets" id="lanePresets"></div>
+      </div>
+      <div class="g2">
+        <div>
+          <label class="k">Lanes</label>
+          <select id="laneCount"><option>1</option><option>2</option><option>3</option><option selected>4</option></select>
+        </div>
+        <div>
+          <label class="k">Max tokens</label>
+          <input type="number" id="maxTokens" min="16" step="64" value="1024">
+        </div>
+      </div>
+      <div class="row">
+        <button class="btn primary grow" id="runBtn">Run all lanes ▸</button>
+        <button class="btn" id="stopBtn" disabled>Stop</button>
+      </div>
+      <div class="hint" id="presetNote"></div>
+    </div>
+  </section>
+
+  <section id="lanes"></section>
+
+  <section id="compare" class="card" hidden>
+    <h3>Comparison</h3>
+    <div id="compareBody"></div>
+  </section>
+
+  <section id="history" class="card" hidden>
+    <div class="row" style="justify-content:space-between;align-items:center;margin-bottom:8px">
+      <h3 style="margin:0;font-size:14px">Run history <span class="hint">(this browser tab)</span></h3>
+      <button class="btn sm" id="clearHist">Clear</button>
+    </div>
+    <div id="historyBody"></div>
+  </section>
+</main>
+
+<datalist id="modelList"></datalist>
+<datalist id="providerList"></datalist>
+<div class="toast" id="toast"></div>
+
+<script>
+"use strict";
+/* ------------------------------------------------------------------ data */
+const ROUTERS = [
+  {id:"openrouter/auto",       label:"Auto Router",         plugin:"auto-router",      kind:"auto", note:"General-purpose router: picks a model and reasoning effort per request."},
+  {id:"openrouter/auto-code",  label:"Auto Code",           plugin:"auto-router",      kind:"auto", note:"Same engine as Auto, policy tuned for coding agents."},
+  {id:"openrouter/auto-beta",  label:"Auto Beta",           plugin:"auto-beta-router", kind:"auto", note:"Experimental channel of the Auto Router."},
+  {id:"openrouter/pareto-code",label:"Pareto (coding)",     plugin:"pareto-router",    kind:"pareto", note:"Coding model chosen by benchmark score tier, cheapest within tier."},
+  {id:"openrouter/fusion-flash",label:"Fusion Flash",       plugin:null,               kind:"fusion", note:"Panel of fast models deliberates on one answer."},
+  {id:"openrouter/fusion",     label:"Fusion",              plugin:null,               kind:"fusion", note:"Deep-research panel. Several models per request: slower, costs more."},
+  {id:"openrouter/free",       label:"Free Models Router",  plugin:null,               kind:"free", note:"Routes to a zero-cost model."},
+];
+const TASKS = [
+  {name:"Classify", text:"Classify the sentiment of this support ticket as positive, neutral, or negative. Reply with one word.\n\nTicket: \"I've been waiting three days for a refund and nobody has answered my emails.\""},
+  {name:"Extract JSON", text:"Extract the vendor, invoice number, total, and due date from the text below. Return only JSON.\n\nInvoice INV-20931 from Northwind Traders. Amount due: $4,812.50, payable by January 15, 2027. Thank you for your business."},
+  {name:"Summarize", text:"Summarize the following in two sentences for an executive audience:\n\nOur Q4 infrastructure costs rose 18% quarter over quarter, driven mostly by inference spend on a single frontier model used for every request, including simple classification and routing tasks. Engineering estimates that 60% of requests could be served by smaller models with no measurable quality loss, but switching providers has required code changes each time, so the team has deferred the work."},
+  {name:"Code", text:"Write a Python function merge_sorted(a, b) that merges two sorted lists in O(n) time without using sort(). Include three pytest tests covering empty inputs, duplicates, and negative numbers."},
+  {name:"Reasoning", text:"A data center has three racks. Rack A draws twice the power of rack B. Rack C draws 3 kW less than rack A. Together they draw 37 kW. How much does each rack draw? Show the reasoning briefly, then give the answer."},
+  {name:"Creative", text:"Write a three-line product tagline for an API that lets developers switch between hundreds of AI models without changing code. Make it memorable, not generic."},
+];
+const blankLane = () => ({
+  label:"", mode:"router", router:"openrouter/auto", costTier:"", allowed:"", excluded:"", pareto:"",
+  model:"", variant:"", sort:"", only:"", ignore:"", order:"", noFallbacks:false, zdr:false, denyData:false,
+  maxIn:"", maxOut:"", minTput:"", maxLat:"", quant:"", reasoning:"", showProv:false
+});
+const L = (o) => Object.assign(blankLane(), o);
+const LANE_PRESETS = [
+  {name:"Routers head-to-head", note:"Auto vs Auto Code vs Pareto vs one fixed model: which model does each strategy pick, and what does it cost?",
+   lanes:[L({label:"Auto Router"}), L({label:"Auto Code", router:"openrouter/auto-code"}),
+          L({label:"Pareto (medium tier)", router:"openrouter/pareto-code", pareto:"0.4"}),
+          L({label:"Fixed: Claude Haiku 5.5", mode:"model", model:"anthropic/claude-haiku-5.5"})]},
+  {name:"Auto cost tiers", note:"Same Auto Router, four cost_tier policies. Watch the chosen model and the cost move.",
+   lanes:[L({label:"Auto · default"}), L({label:"Auto · low", costTier:"low"}),
+          L({label:"Auto · medium", costTier:"medium"}), L({label:"Auto · high", costTier:"high"})]},
+  {name:"Same model, different hosts", note:"One open-weight model, four provider-sort policies. Compare host, price, TTFT and tokens/sec.",
+   lanes:[L({label:"Default balancing", mode:"model", model:"meta-llama/llama-3.3-70b-instruct", showProv:true}),
+          L({label:"Sort: price", mode:"model", model:"meta-llama/llama-3.3-70b-instruct", sort:"price", showProv:true}),
+          L({label:"Sort: throughput", mode:"model", model:"meta-llama/llama-3.3-70b-instruct", sort:"throughput", showProv:true}),
+          L({label:"Sort: latency", mode:"model", model:"meta-llama/llama-3.3-70b-instruct", sort:"latency", showProv:true})]},
+  {name:"Shortcuts :floor / :nitro", note:"Slug suffixes as one-word routing policies: :floor = cheapest host, :nitro = fastest host.",
+   lanes:[L({label:"Plain slug", mode:"model", model:"meta-llama/llama-3.3-70b-instruct"}),
+          L({label:":floor", mode:"model", model:"meta-llama/llama-3.3-70b-instruct", variant:":floor"}),
+          L({label:":nitro", mode:"model", model:"meta-llama/llama-3.3-70b-instruct", variant:":nitro"}),
+          L({label:"Auto, capped to cheap models", allowed:"deepseek/*, meta-llama/*, z-ai/*", costTier:"low"})]},
+  {name:"Policy guardrails", note:"Compliance constraints as request parameters: ZDR, no data collection, price ceilings, pinned hosts.",
+   lanes:[L({label:"No constraints", mode:"model", model:"meta-llama/llama-3.3-70b-instruct", showProv:true}),
+          L({label:"ZDR + no data collection", mode:"model", model:"meta-llama/llama-3.3-70b-instruct", zdr:true, denyData:true, showProv:true}),
+          L({label:"Max $0.30/M out", mode:"model", model:"meta-llama/llama-3.3-70b-instruct", maxOut:"0.3", showProv:true}),
+          L({label:"Pinned: Groq only", mode:"model", model:"meta-llama/llama-3.3-70b-instruct", only:"groq", noFallbacks:true, showProv:true})]},
+];
+const LANE_COLORS = ["var(--l0)","var(--l1)","var(--l2)","var(--l3)"];
+
+/* ------------------------------------------------------------------ state */
+const store = {
+  get(k, d){ try{ const v = localStorage.getItem("rlab:"+k); return v==null?d:JSON.parse(v);}catch{ return d; } },
+  set(k, v){ try{ localStorage.setItem("rlab:"+k, JSON.stringify(v)); }catch{} },
+};
+let lanes = store.get("lanes", null) || LANE_PRESETS[0].lanes.map(x=>({...x}));
+while (lanes.length < 4) lanes.push(blankLane());
+lanes = lanes.map(l => Object.assign(blankLane(), l));
+let laneCount = store.get("laneCount", 4);
+let models = [], modelIdx = {};
+let runs = [];            // per-lane result of the current run
+let history = [];
+let sessionSpend = 0;
+let controllers = [];
+
+const $ = (s, r=document) => r.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const toast = (m) => { const t=$("#toast"); t.textContent=m; t.classList.add("on"); clearTimeout(t._h); t._h=setTimeout(()=>t.classList.remove("on"),1800); };
+const list = s => String(s||"").split(/[,\n]/).map(x=>x.trim()).filter(Boolean);
+const num = s => { const n = parseFloat(s); return isFinite(n) ? n : null; };
+const perM = v => { const n = parseFloat(v); return isFinite(n) ? n*1e6 : null; };          // $/token -> $/M
+const fm$ = (v) => v==null ? "—" : (v===0 ? "$0" : (v >= 0.01 ? "$"+v.toFixed(4) : "$"+v.toFixed(Math.min(10, 2-Math.floor(Math.log10(v))))));
+const per1k = v => v==null ? "" : (v===0 ? "free" : `$${(v*1000).toFixed(v*1000<0.1?4:2)} / 1K calls`);
+const fmM = v => v==null ? "—" : "$"+(v<0.1? v.toFixed(3): v.toFixed(2));
+const fms = ms => ms==null ? "—" : (ms < 1000 ? Math.round(ms)+" ms" : (ms/1000).toFixed(2)+" s");
+
+/* ------------------------------------------------------------------ request builder */
+function buildBody(lane){
+  const msgs = [];
+  const sys = $("#sys").value.trim();
+  if (sys) msgs.push({role:"system", content:sys});
+  msgs.push({role:"user", content:$("#prompt").value});
+  const body = {model:"", messages:msgs, max_tokens: parseInt($("#maxTokens").value)||1024, stream:true};
+
+  if (lane.mode === "router"){
+    const r = ROUTERS.find(x=>x.id===lane.router) || ROUTERS[0];
+    body.model = r.id;
+    if (r.kind === "auto"){
+      const p = {id:r.plugin};
+      if (lane.costTier) p.cost_tier = lane.costTier;
+      if (list(lane.allowed).length) p.allowed_models = list(lane.allowed);
+      if (list(lane.excluded).length) p.excluded_models = list(lane.excluded);
+      if (Object.keys(p).length > 1) body.plugins = [p];
+    } else if (r.kind === "pareto" && num(lane.pareto) != null){
+      body.plugins = [{id:"pareto-router", min_coding_score:num(lane.pareto)}];
+    }
+  } else {
+    body.model = (lane.model||"").trim() + (lane.variant||"");
+  }
+
+  const pv = {};
+  if (lane.sort) pv.sort = lane.sort;
+  if (list(lane.order).length) pv.order = list(lane.order);
+  if (list(lane.only).length) pv.only = list(lane.only);
+  if (list(lane.ignore).length) pv.ignore = list(lane.ignore);
+  if (lane.noFallbacks) pv.allow_fallbacks = false;
+  if (lane.zdr) pv.zdr = true;
+  if (lane.denyData) pv.data_collection = "deny";
+  if (list(lane.quant).length) pv.quantizations = list(lane.quant);
+  const mp = {};
+  if (num(lane.maxIn) != null) mp.prompt = num(lane.maxIn);
+  if (num(lane.maxOut) != null) mp.completion = num(lane.maxOut);
+  if (Object.keys(mp).length) pv.max_price = mp;
+  if (num(lane.minTput) != null) pv.preferred_min_throughput = {p90:num(lane.minTput)};
+  if (num(lane.maxLat) != null) pv.preferred_max_latency = {p90:num(lane.maxLat)};
+  if (Object.keys(pv).length) body.provider = pv;
+  if (lane.reasoning) body.reasoning = {effort: lane.reasoning};
+  return body;
+}
+function curlFor(body){
+  const b = {...body};
+  return `curl https://openrouter.ai/api/v1/chat/completions \\\n  -H "Authorization: Bearer $OPENROUTER_API_KEY" \\\n  -H "Content-Type: application/json" \\\n  -H "X-OpenRouter-Metadata: enabled" \\\n  -d '${JSON.stringify(b, null, 2).replace(/'/g, "'\\''")}'`;
+}
+
+/* ------------------------------------------------------------------ lane UI */
+function laneHTML(i){
+  const l = lanes[i];
+  const r = ROUTERS.find(x=>x.id===l.router) || ROUTERS[0];
+  const routerOpts = ROUTERS.map(x=>`<option value="${x.id}" ${x.id===l.router?"selected":""}>${esc(x.label)} — ${x.id}</option>`).join("");
+  const opt = (vals, cur) => vals.map(([v,t])=>`<option value="${v}" ${v===cur?"selected":""}>${t}</option>`).join("");
+  return `
+  <div class="hd"><span class="dot"></span><input type="text" data-k="label" value="${esc(l.label)}" placeholder="Lane ${i+1}"></div>
+  <div class="cfg">
+    <div class="seg" data-seg="mode">
+      <button data-v="router" class="${l.mode==="router"?"on":""}">Model router</button>
+      <button data-v="model" class="${l.mode==="model"?"on":""}">Fixed model</button>
+    </div>
+    ${l.mode==="router" ? `
+      <div><label class="k">Router</label><select data-k="router">${routerOpts}</select>
+        <div class="hint" style="margin-top:4px">${esc(r.note)}</div></div>
+      ${r.kind==="auto" ? `
+        <div class="sub">
+          <div class="g2">
+            <div><label class="k">cost_tier</label><select data-k="costTier">${opt([["","default policy"],["low","low"],["medium","medium"],["high","high"]], l.costTier)}</select></div>
+            <div><label class="k">excluded_models</label><input type="text" data-k="excluded" value="${esc(l.excluded)}" placeholder="openai/gpt-4o"></div>
+          </div>
+          <div><label class="k">allowed_models <span class="hint">(patterns, comma-separated)</span></label><input type="text" data-k="allowed" value="${esc(l.allowed)}" placeholder="anthropic/*, openai/gpt-6-luna"></div>
+        </div>` : ""}
+      ${r.kind==="pareto" ? `
+        <div class="sub"><div><label class="k">min_coding_score <span class="hint">(&lt;0.33 low · 0.33–0.66 medium · blank = high)</span></label>
+          <input type="number" step="0.05" min="0" max="1" data-k="pareto" value="${esc(l.pareto)}" placeholder="high tier"></div></div>` : ""}
+      ${r.kind==="fusion" ? `<div class="warn">Fusion runs several models per request: expect higher cost and latency.</div>` : ""}
+    ` : `
+      <div class="g3" style="grid-template-columns:1fr 110px">
+        <div><label class="k">Model</label><input type="text" list="modelList" data-k="model" value="${esc(l.model)}" placeholder="author/model"></div>
+        <div><label class="k">Variant</label><select data-k="variant">${opt([["","none"],[":floor",":floor"],[":nitro",":nitro"],[":free",":free"]], l.variant)}</select></div>
+      </div>
+      <div class="hint" data-mprice>${modelPriceLine(l.model)}</div>
+    `}
+    <details ${l.showProv?"open":""} data-prov>
+      <summary>Provider routing ${provCount(l) ? `<span class="pill" style="padding:0 6px">${provCount(l)} set</span>`:""}</summary>
+      <div class="sub" style="margin-top:6px">
+        <div class="g2">
+          <div><label class="k">sort</label><select data-k="sort">${opt([["","default balancing"],["price","price"],["throughput","throughput"],["latency","latency"]], l.sort)}</select></div>
+          <div><label class="k">reasoning effort</label><select data-k="reasoning">${opt([["","model default"],["none","none"],["low","low"],["medium","medium"],["high","high"]], l.reasoning)}</select></div>
+        </div>
+        <div class="g2">
+          <div><label class="k">only</label><input type="text" list="providerList" data-k="only" value="${esc(l.only)}" placeholder="groq, deepinfra"></div>
+          <div><label class="k">ignore</label><input type="text" list="providerList" data-k="ignore" value="${esc(l.ignore)}" placeholder="provider slugs"></div>
+        </div>
+        <div><label class="k">order</label><input type="text" list="providerList" data-k="order" value="${esc(l.order)}" placeholder="try these first, in order"></div>
+        <div class="g2">
+          <div><label class="k">max $/M in</label><input type="number" step="0.01" data-k="maxIn" value="${esc(l.maxIn)}"></div>
+          <div><label class="k">max $/M out</label><input type="number" step="0.01" data-k="maxOut" value="${esc(l.maxOut)}"></div>
+        </div>
+        <div class="g2">
+          <div><label class="k">min tok/s (p90)</label><input type="number" data-k="minTput" value="${esc(l.minTput)}"></div>
+          <div><label class="k">max latency s (p90)</label><input type="number" step="0.1" data-k="maxLat" value="${esc(l.maxLat)}"></div>
+        </div>
+        <div><label class="k">quantizations</label><input type="text" data-k="quant" value="${esc(l.quant)}" placeholder="fp8, bf16"></div>
+        <div class="row" style="gap:14px">
+          <label class="chk"><input type="checkbox" data-k="zdr" ${l.zdr?"checked":""}> ZDR only</label>
+          <label class="chk"><input type="checkbox" data-k="denyData" ${l.denyData?"checked":""}> deny data collection</label>
+          <label class="chk"><input type="checkbox" data-k="noFallbacks" ${l.noFallbacks?"checked":""}> no fallbacks</label>
+        </div>
+      </div>
+    </details>
+  </div>
+  <div class="tiles">
+    <div class="tile wide"><div class="t">Served model</div><div class="v" data-o="model">—</div><div class="s" data-o="modelSub">&nbsp;</div></div>
+    <div class="tile"><div class="t">Host</div><div class="v" data-o="provider">—</div><div class="s" data-o="provSub">&nbsp;</div></div>
+    <div class="tile"><div class="t">Cost</div><div class="v" data-o="cost">—</div><div class="s" data-o="costSub">&nbsp;</div></div>
+    <div class="tile"><div class="t">TTFT</div><div class="v" data-o="ttft">—</div><div class="s" data-o="tokens">first token</div></div>
+    <div class="tile"><div class="t">Total</div><div class="v" data-o="total">—</div><div class="s" data-o="tps">&nbsp;</div></div>
+  </div>
+  <div class="tabs">
+    <button data-tab="out" class="on">Response</button><button data-tab="route">Routing</button>
+    <button data-tab="req">Request</button><button data-tab="raw">Raw</button>
+    <span style="flex:1"></span><button data-act="curl" title="Copy this lane as a cURL command">⧉ cURL</button>
+  </div>
+  <div class="pane" data-pane="out"><div class="out"><span class="hint">Run to see the response.</span></div></div>
+  <div class="pane" data-pane="route" hidden><span class="hint">Routing details appear after a run.</span></div>
+  <div class="pane" data-pane="req" hidden><pre class="json"></pre></div>
+  <div class="pane" data-pane="raw" hidden><pre class="json"><span class="hint">—</span></pre></div>
+  <div class="status" data-o="status"></div>`;
+}
+function provCount(l){ return ["sort","only","ignore","order","maxIn","maxOut","minTput","maxLat","quant","reasoning"].filter(k=>String(l[k]||"").trim()).length + (l.zdr?1:0)+(l.denyData?1:0)+(l.noFallbacks?1:0); }
+function modelPriceLine(id){
+  const m = modelIdx[(id||"").trim()];
+  if (!m) return id ? "Model not in catalog (check the slug)" : "Pick a model from the catalog";
+  return `List price ${fmM(perM(m.in))}/M in · ${fmM(perM(m.out))}/M out · ${m.ctx ? (m.ctx/1000).toFixed(0)+"K ctx":""}`;
+}
+
+function renderLanes(){
+  const host = $("#lanes");
+  host.style.gridTemplateColumns = `repeat(${laneCount}, minmax(0,1fr))`;
+  host.innerHTML = "";
+  for (let i=0;i<laneCount;i++){
+    const el = document.createElement("div");
+    el.className = "card lane"; el.dataset.i = i;
+    el.style.setProperty("--lc", LANE_COLORS[i]);
+    el.innerHTML = laneHTML(i);
+    host.appendChild(el);
+    wireLane(el, i);
+    showReq(i);
+    if (runs[i]) paintResult(i);
+  }
+}
+function wireLane(el, i){
+  el.addEventListener("input", e => {
+    const k = e.target.dataset.k; if (!k) return;
+    lanes[i][k] = e.target.type==="checkbox" ? e.target.checked : e.target.value;
+    persist(); showReq(i);
+    if (k==="model"){ const h=el.querySelector("[data-mprice]"); if(h) h.textContent = modelPriceLine(lanes[i].model); }
+  });
+  el.addEventListener("change", e => {
+    const k = e.target.dataset.k;
+    if (k==="router"){ renderLanes(); }
+  });
+  el.querySelector("[data-seg=mode]").addEventListener("click", e => {
+    const v = e.target.dataset.v; if (!v) return;
+    lanes[i].mode = v; persist(); renderLanes();
+  });
+  el.querySelector("[data-prov]").addEventListener("toggle", e => { lanes[i].showProv = e.target.open; persist(); });
+  el.querySelector(".tabs").addEventListener("click", e => {
+    const t = e.target.dataset.tab, a = e.target.dataset.act;
+    if (a==="curl"){ navigator.clipboard?.writeText(curlFor(buildBody(lanes[i]))).then(()=>toast("cURL copied (key placeholder: $OPENROUTER_API_KEY)")); return; }
+    if (!t) return;
+    el.querySelectorAll(".tabs [data-tab]").forEach(b=>b.classList.toggle("on", b===e.target));
+    el.querySelectorAll("[data-pane]").forEach(p=>p.hidden = p.dataset.pane!==t);
+  });
+}
+function showReq(i){
+  const el = laneEl(i); if (!el) return;
+  el.querySelector("[data-pane=req] pre").textContent = JSON.stringify(buildBody(lanes[i]), null, 2);
+}
+const laneEl = i => document.querySelector(`.lane[data-i="${i}"]`);
+function persist(){ store.set("lanes", lanes); store.set("laneCount", laneCount); }
+
+/* ------------------------------------------------------------------ run */
+async function runAll(){
+  if (!$("#prompt").value.trim()){ toast("Enter a prompt first"); return; }
+  $("#runBtn").disabled = true; $("#stopBtn").disabled = false;
+  runs = []; controllers = [];
+  const jobs = [];
+  for (let i=0;i<laneCount;i++) jobs.push(runLane(i));
+  await Promise.allSettled(jobs);
+  $("#runBtn").disabled = false; $("#stopBtn").disabled = true;
+  renderCompare(); pushHistory();
+}
+async function runLane(i){
+  const body = buildBody(lanes[i]);
+  const r = runs[i] = {body, text:"", reasoning:"", t0:performance.now(), ttft:null, total:null, last:null, meta:null,
+                       model:null, provider:null, usage:null, id:null, error:null, gen:null, endpoints:null, done:false};
+  paintResult(i, true);
+  if (!body.model){ r.error = "No model selected"; r.done = true; paintResult(i); return; }
+  const ac = new AbortController(); controllers[i] = ac;
+  try{
+    const resp = await fetch("/api/chat", {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify(body), signal:ac.signal});
+    if (!resp.ok){
+      const t = await resp.text(); let j; try{ j = JSON.parse(t);}catch{}
+      r.error = (j?.error?.message || t || resp.statusText) + ` (HTTP ${resp.status})`;
+      r.last = j || t; r.meta = j?.openrouter_metadata || null;
+      r.done = true; paintResult(i); return;
+    }
+    const reader = resp.body.getReader(); const dec = new TextDecoder(); let buf = "";
+    let lastPaint = 0;
+    for(;;){
+      const {value, done} = await reader.read(); if (done) break;
+      buf += dec.decode(value, {stream:true});
+      let idx;
+      while ((idx = buf.indexOf("\n")) >= 0){
+        const line = buf.slice(0, idx).trim(); buf = buf.slice(idx+1);
+        if (!line.startsWith("data:")) continue;
+        const data = line.slice(5).trim(); if (data === "[DONE]") continue;
+        let ev; try{ ev = JSON.parse(data); }catch{ continue; }
+        if (ev.error){ r.error = ev.error.message || JSON.stringify(ev.error); }
+        r.id = ev.id || r.id; r.model = ev.model || r.model; r.provider = ev.provider || r.provider;
+        if (ev.usage) r.usage = ev.usage;
+        if (ev.openrouter_metadata) r.meta = ev.openrouter_metadata;
+        const d = ev.choices?.[0]?.delta || {};
+        const piece = d.content || ""; const rp = d.reasoning || "";
+        if ((piece || rp) && r.ttft == null) r.ttft = performance.now() - r.t0;
+        r.text += piece; r.reasoning += rp;
+        r.last = ev;
+      }
+      const now = performance.now(); if (now - lastPaint > 60){ lastPaint = now; paintResult(i, true); }
+    }
+  }catch(e){
+    r.error = e.name === "AbortError" ? "Stopped" : String(e);
+  }
+  r.total = performance.now() - r.t0; r.done = true;
+  if (r.usage?.cost != null){ sessionSpend += Number(r.usage.cost)||0; $("#spendPill").textContent = `session $${sessionSpend.toFixed(4)}`; }
+  paintResult(i);
+  enrich(i);
+}
+async function enrich(i){
+  const r = runs[i]; if (!r) return;
+  const tasks = [];
+  if (r.model) tasks.push(fetch("/api/endpoints?model="+encodeURIComponent(r.model)).then(x=>x.ok?x.json():null).then(j=>{ r.endpoints = j?.data?.endpoints || null; }).catch(()=>{}));
+  if (r.id){
+    tasks.push((async()=>{
+      for (let k=0;k<4;k++){
+        await new Promise(s=>setTimeout(s, 900 + k*900));
+        try{ const x = await fetch("/api/generation?id="+encodeURIComponent(r.id)); if (x.ok){ r.gen = (await x.json()).data; return; } }catch{}
+      }
+    })());
+  }
+  await Promise.allSettled(tasks);
+  paintResult(i); renderCompare();
+}
+
+/* ------------------------------------------------------------------ paint */
+function paintResult(i, live=false){
+  const el = laneEl(i), r = runs[i]; if (!el || !r) return;
+  const set = (k, v, html=false) => { const n = el.querySelector(`[data-o="${k}"]`); if (n) n[html?"innerHTML":"textContent"] = v; };
+  const u = r.usage || {}; const g = r.gen || {};
+  const served = r.model || g.model;
+  set("model", served || (r.done ? "—" : "routing…"));
+  const req = r.body.model;
+  set("modelSub", served && served !== req ? `requested ${req}` : (req ? `requested ${req}` : ""));
+  set("provider", r.provider || g.provider_name || "—");
+  const att = r.meta?.attempt;
+  set("provSub", r.meta?.strategy ? `${r.meta.strategy}${att>1?` · attempt ${att}`:""}` : (r.meta?.endpoints?.total ? `${r.meta.endpoints.total} candidates` : " "));
+  const cost = u.cost ?? g.total_cost;
+  set("cost", cost!=null ? fm$(Number(cost)) : "—");
+  const up = u.cost_details?.upstream_inference_cost;
+  set("costSub", cost!=null ? per1k(Number(cost)) : (u.is_byok ? "BYOK" : " "));
+  set("ttft", fms(r.ttft));
+  set("total", fms(r.done ? r.total : performance.now() - r.t0));
+  const out = u.completion_tokens;
+  const genSecs = (r.total!=null && r.ttft!=null) ? (r.total - r.ttft)/1000 : null;
+  set("tps", out && genSecs > 0 ? `${(out/genSecs).toFixed(0)} tok/s` : " ");
+  const rt = u.completion_tokens_details?.reasoning_tokens;
+  set("tokens", u.prompt_tokens!=null ? `${u.prompt_tokens} in · ${u.completion_tokens} out${rt?` (${rt} think)`:""}` : "first token");
+
+  const st = el.querySelector('[data-o="status"]');
+  st.className = "status" + (r.error ? " err" : "");
+  st.innerHTML = r.error ? esc(r.error) : (r.done ? (r.meta?.summary ? esc(r.meta.summary) : "done") : `<span class="spin"></span>streaming…`);
+
+  const o = el.querySelector("[data-pane=out] .out");
+  o.innerHTML = (r.reasoning ? `<div class="reason">${esc(r.reasoning)}</div>` : "") + (esc(r.text) || (r.done ? '<span class="hint">(no content)</span>' : '<span class="hint">waiting for first token…</span>'));
+  if (live) return;
+  el.querySelector("[data-pane=raw] pre").textContent = JSON.stringify({final_chunk:r.last, generation:r.gen}, null, 2);
+  el.querySelector("[data-pane=route]").innerHTML = routeHTML(r);
+}
+function routeHTML(r){
+  const m = r.meta, g = r.gen || {};
+  let h = "";
+  h += `<h4>Decision</h4><div class="kv">
+    <div>requested</div><div>${esc(m?.requested || r.body.model)}</div>
+    <div>served model</div><div>${esc(r.model || g.model || "—")}</div>
+    <div>host</div><div>${esc(r.provider || g.provider_name || "—")}</div>
+    <div>strategy</div><div>${esc(m?.strategy || "—")}</div>
+    <div>attempt</div><div>${esc(m?.attempt ?? "—")}</div>
+    <div>region</div><div>${esc(m?.region || "—")}</div>
+    <div>summary</div><div>${esc(m?.summary || "—")}</div>
+    ${g.latency!=null?`<div>gen latency</div><div>${fms(g.latency)} (server-side)</div>`:""}
+    ${g.generation_time!=null?`<div>gen time</div><div>${fms(g.generation_time)}</div>`:""}
+  </div>`;
+  const av = m?.endpoints?.available;
+  if (av?.length){
+    h += `<h4>Candidates considered (${m.endpoints.total ?? av.length})</h4><div class="cand">` +
+      av.map(e=>`<span class="${e.selected?"sel":""}" title="${esc(e.model)}">${e.selected?"✓ ":""}${esc(e.provider)}</span>`).join("") + `</div>`;
+  }
+  if (m?.attempts?.length){
+    h += `<h4>Attempts</h4><table class="t"><tr><th>#</th><th>provider</th><th>model</th><th>status</th></tr>` +
+      m.attempts.map((a,k)=>`<tr><td>${k+1}</td><td>${esc(a.provider)}</td><td>${esc(a.model)}</td><td>${esc(a.status)}</td></tr>`).join("") + `</table>`;
+  }
+  const jev = (m?.pipeline||[]).find(s => /router/.test(s.name||"") || /router/.test(s.type||""));
+  if (jev){
+    const d = jev.data || {};
+    if (d.reason) h += `<h4>Router reasoning</h4><div class="out">${esc(d.reason)}</div>`;
+    const cands = d.candidates || d.routed_candidates;
+    if (Array.isArray(cands) && cands.length){
+      h += `<h4>Router candidates</h4><table class="t"><tr><th>model</th><th>effort</th><th>est. cost</th></tr>` +
+        cands.map(c=>`<tr class="${(c.model||c.id)===r.model?"sel":""}"><td>${esc(c.model||c.id||JSON.stringify(c))}</td><td>${esc(c.reasoning_effort||c.effort||"")}</td><td>${c.estimated_cost!=null?fm$(Number(c.estimated_cost)):esc(c.cost??"")}</td></tr>`).join("") + `</table>`;
+    }
+  }
+  if (r.endpoints?.length){
+    const chosen = (r.provider||g.provider_name||"").toLowerCase();
+    const rows = [...r.endpoints].sort((a,b)=>(perM(a.pricing?.completion)??1e9)-(perM(b.pricing?.completion)??1e9));
+    h += `<h4>Hosts for ${esc(r.model)} (live)</h4><table class="t"><tr><th>host</th><th>quant</th><th>$/M in</th><th>$/M out</th><th>p50 lat</th><th>p50 tok/s</th><th>uptime 30m</th></tr>` +
+      rows.map(e=>`<tr class="${(e.provider_name||"").toLowerCase()===chosen?"sel":""}"><td>${esc(e.provider_name)}${e.tag?` <span class="hint">${esc(e.tag)}</span>`:""}</td><td>${esc(e.quantization||"")}</td><td>${fmM(perM(e.pricing?.prompt))}</td><td>${fmM(perM(e.pricing?.completion))}</td><td>${e.latency_last_30m?.p50!=null?fms(e.latency_last_30m.p50):"—"}</td><td>${e.throughput_last_30m?.p50 ?? "—"}</td><td>${e.uptime_last_30m!=null?Number(e.uptime_last_30m).toFixed(1)+"%":"—"}</td></tr>`).join("") + `</table>`;
+  }
+  if (m?.pipeline?.length){
+    h += `<h4>Pipeline stages</h4><pre class="json">${esc(JSON.stringify(m.pipeline, null, 2))}</pre>`;
+  }
+  if (!m) h += `<div class="hint" style="margin-top:8px">No router metadata on this response (cache hits and some errors omit it).</div>`;
+  return h;
+}
+
+/* ------------------------------------------------------------------ compare + history */
+function laneSummary(i){
+  const r = runs[i]; if (!r) return null;
+  const u = r.usage||{}, g = r.gen||{};
+  const cost = u.cost ?? g.total_cost;
+  const genSecs = (r.total!=null && r.ttft!=null) ? (r.total - r.ttft)/1000 : null;
+  return {i, label: lanes[i].label || `Lane ${i+1}`, req: r.body.model, model: r.model||g.model, provider: r.provider||g.provider_name,
+    cost: cost!=null?Number(cost):null, ttft:r.ttft, total:r.total, out:u.completion_tokens,
+    tps: u.completion_tokens && genSecs>0 ? u.completion_tokens/genSecs : null, error:r.error};
+}
+function renderCompare(){
+  const rows = []; for (let i=0;i<laneCount;i++){ const s = laneSummary(i); if (s) rows.push(s); }
+  if (!rows.length) return;
+  $("#compare").hidden = false;
+  const ok = rows.filter(r=>!r.error);
+  const max = k => Math.max(...ok.map(r=>r[k]||0), 1e-9);
+  const best = (k, lo=true) => { const v = ok.filter(r=>r[k]!=null); if (!v.length) return null; return v.reduce((a,b)=> (lo? b[k]<a[k] : b[k]>a[k]) ? b : a).i; };
+  const bc = best("cost"), bt = best("ttft"), bs = best("tps", false);
+  const bar = (r,k,fmt,bi) => `<div class="barcell"><span class="bv">${fmt(r[k])}${r.i===bi?'<span class="badge">best</span>':""}</span><div class="bar" style="--lc:${LANE_COLORS[r.i]};width:${r[k]!=null?Math.max(2,(r[k]/max(k))*100):0}%"></div></div>`;
+  $("#compareBody").innerHTML = `<table class="t"><tr><th>lane</th><th>requested</th><th>served model</th><th>host</th><th style="width:18%">cost</th><th style="width:16%">TTFT</th><th style="width:16%">tok/s</th></tr>` +
+    rows.map(r=>`<tr><td style="color:${LANE_COLORS[r.i]};font-family:var(--sans)">${esc(r.label)}</td><td>${esc(r.req)}</td><td>${esc(r.error? "error" : r.model||"—")}</td><td>${esc(r.provider||"—")}</td>
+      <td>${bar(r,"cost",v=>fm$(v),bc)}</td><td>${bar(r,"ttft",fms,bt)}</td><td>${bar(r,"tps",v=>v==null?"—":v.toFixed(0),bs)}</td></tr>`).join("") + `</table>`;
+}
+function pushHistory(){
+  const p = $("#prompt").value.trim();
+  for (let i=0;i<laneCount;i++){ const s = laneSummary(i); if (s) history.unshift({...s, prompt:p.slice(0,60), at:new Date()}); }
+  history = history.slice(0, 200);
+  $("#history").hidden = !history.length;
+  $("#historyBody").innerHTML = `<table class="t"><tr><th>time</th><th>prompt</th><th>lane</th><th>requested</th><th>served</th><th>host</th><th>cost</th><th>TTFT</th><th>total</th></tr>` +
+    history.map(h=>`<tr><td>${h.at.toLocaleTimeString()}</td><td style="font-family:var(--sans)">${esc(h.prompt)}</td><td style="font-family:var(--sans)">${esc(h.label)}</td><td>${esc(h.req)}</td><td>${esc(h.error?"error":h.model||"—")}</td><td>${esc(h.provider||"—")}</td><td>${fm$(h.cost)}</td><td>${fms(h.ttft)}</td><td>${fms(h.total)}</td></tr>`).join("") + `</table>`;
+}
+
+/* ------------------------------------------------------------------ boot */
+function boot(){
+  $("#prompt").value = store.get("prompt", TASKS[0].text);
+  $("#sys").value = store.get("sys", "");
+  $("#maxTokens").value = store.get("maxTokens", 1024);
+  $("#laneCount").value = String(laneCount);
+  $("#taskPresets").innerHTML = TASKS.map((t,k)=>`<button class="chip" data-t="${k}">${esc(t.name)}</button>`).join("");
+  $("#lanePresets").innerHTML = LANE_PRESETS.map((t,k)=>`<button class="chip" data-p="${k}" title="${esc(t.note)}">${esc(t.name)}</button>`).join("");
+  $("#taskPresets").addEventListener("click", e=>{ const k=e.target.dataset.t; if(k==null) return; $("#prompt").value = TASKS[k].text; store.set("prompt", TASKS[k].text); for(let i=0;i<laneCount;i++) showReq(i); });
+  $("#lanePresets").addEventListener("click", e=>{ const k=e.target.dataset.p; if(k==null) return;
+    const p = LANE_PRESETS[k]; lanes = p.lanes.map(x=>({...x})); laneCount = Math.min(4, p.lanes.length); $("#laneCount").value = String(laneCount);
+    $("#presetNote").textContent = p.note; runs = []; $("#compare").hidden = true; persist(); renderLanes();
+    document.querySelectorAll("#lanePresets .chip").forEach(c=>c.classList.toggle("on", c===e.target)); });
+  $("#prompt").addEventListener("input", e=>{ store.set("prompt", e.target.value); for(let i=0;i<laneCount;i++) showReq(i); });
+  $("#sys").addEventListener("input", e=>{ store.set("sys", e.target.value); for(let i=0;i<laneCount;i++) showReq(i); });
+  $("#maxTokens").addEventListener("input", e=>{ store.set("maxTokens", e.target.value); for(let i=0;i<laneCount;i++) showReq(i); });
+  $("#laneCount").addEventListener("change", e=>{ laneCount = parseInt(e.target.value); persist(); renderLanes(); });
+  $("#runBtn").addEventListener("click", runAll);
+  $("#stopBtn").addEventListener("click", ()=>controllers.forEach(c=>c?.abort()));
+  $("#clearHist").addEventListener("click", ()=>{ history=[]; $("#history").hidden = true; });
+  document.addEventListener("keydown", e=>{ if ((e.metaKey||e.ctrlKey) && e.key==="Enter" && !$("#runBtn").disabled){ e.preventDefault(); runAll(); } });
+  $("#exportBtn").addEventListener("click", ()=>{
+    const blob = new Blob([JSON.stringify({version:1, prompt:$("#prompt").value, system:$("#sys").value, maxTokens:$("#maxTokens").value, laneCount, lanes}, null, 2)], {type:"application/json"});
+    const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "routing-lab-scenario.json"; a.click(); URL.revokeObjectURL(a.href);
+  });
+  $("#importBtn").addEventListener("click", ()=>$("#importFile").click());
+  $("#importFile").addEventListener("change", async e=>{
+    try{ const j = JSON.parse(await e.target.files[0].text());
+      lanes = (j.lanes||[]).map(x=>Object.assign(blankLane(), x)); while(lanes.length<4) lanes.push(blankLane());
+      laneCount = Math.max(1, Math.min(4, j.laneCount||lanes.length)); $("#laneCount").value = String(laneCount);
+      if (j.prompt!=null) $("#prompt").value = j.prompt; if (j.system!=null) $("#sys").value = j.system; if (j.maxTokens) $("#maxTokens").value = j.maxTokens;
+      runs = []; persist(); renderLanes(); toast("Scenario imported");
+    }catch(err){ toast("Import failed: "+err.message); }
+    e.target.value = "";
+  });
+  renderLanes();
+
+  fetch("/api/config").then(r=>r.json()).then(c=>{
+    const p = $("#keyPill"); p.textContent = c.key ? "key mounted" : "no API key"; p.className = "pill " + (c.key?"ok":"bad");
+    if (c.max_tokens_cap) $("#maxTokens").max = c.max_tokens_cap;
+  }).catch(()=>{ $("#keyPill").textContent = "proxy unreachable"; $("#keyPill").className="pill bad"; });
+  fetch("/api/models").then(r=>r.json()).then(j=>{
+    models = j.data || []; modelIdx = Object.fromEntries(models.map(m=>[m.id, m]));
+    $("#modelList").innerHTML = models.map(m=>`<option value="${esc(m.id)}">${esc(m.name)}</option>`).join("");
+    document.querySelectorAll(".lane").forEach(el=>{ const i=+el.dataset.i; const h=el.querySelector("[data-mprice]"); if(h) h.textContent = modelPriceLine(lanes[i].model); });
+  }).catch(()=>{});
+  fetch("/api/providers").then(r=>r.json()).then(j=>{
+    $("#providerList").innerHTML = (j.data||[]).map(p=>`<option value="${esc(p.slug)}">${esc(p.name)}</option>`).join("");
+  }).catch(()=>{});
+}
+boot();
+</script>
+</body>
+</html>
