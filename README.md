@@ -41,5 +41,5 @@ offline UI work: `OPENROUTER_BASE=http://127.0.0.1:9911 OPENROUTER_API_KEY=test-
 
 ## Deployment
 
-lab-fleet bundle `33-routing-lab` (namespace `routing-lab`), LAN-only at
-`https://routing-lab.ash4d.com` through Traefik.
+lab-fleet bundle `33-routing-lab` (namespace `routing-lab`), public at
+`https://or-demo.ash4d.com` through the Cloudflare tunnel (no Access; the key's credit limit caps spend).
