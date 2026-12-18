@@ -11,6 +11,8 @@ provider and cost.
 
 from __future__ import annotations
 
+import base64
+import hmac
 import json
 import os
 import re
@@ -30,7 +32,7 @@ STATIC = Path(__file__).parent / "static"
 MAX_BODY = 512 * 1024
 MAX_TOKENS_CAP = int(os.environ.get("ROUTING_LAB_MAX_TOKENS_CAP", "8192"))
 TITLE = os.environ.get("ROUTING_LAB_TITLE", "OpenRouter Routing Lab")
-REFERER = os.environ.get("ROUTING_LAB_REFERER", "https://or-demo.ash4d.com")
+REFERER = os.environ.get("ROUTING_LAB_REFERER", "https://routing-lab.ash4d.com")
 CACHE_TTL = 600
 
 SLUG_RE = re.compile(r"^[A-Za-z0-9._\-~]+/[A-Za-z0-9._\-~:]+$")
@@ -42,6 +44,21 @@ def api_key() -> str:
     if path and Path(path).is_file():
         return Path(path).read_text().strip()
     return os.environ.get("OPENROUTER_API_KEY", "").strip()
+
+
+AUTH_FILE = os.environ.get("ROUTING_LAB_BASIC_AUTH_FILE")  # holds "user:password"
+REALM = "OpenRouter Routing Lab"
+
+
+def auth_expected() -> bytes | None:
+    """The expected "user:password" bytes, b"" if auth is configured but the file
+    is unreadable (fail closed), or None when auth is not configured at all."""
+    if not AUTH_FILE:
+        return None
+    try:
+        return Path(AUTH_FILE).read_text().strip().encode()
+    except OSError:
+        return b""
 
 
 def upstream_headers(extra: dict | None = None) -> dict:
@@ -119,8 +136,34 @@ class Handler(BaseHTTPRequestHandler):
     def send_json(self, status: int, obj):
         self.send_bytes(status, json.dumps(obj).encode())
 
+    def authorized(self) -> bool:
+        if urllib.parse.urlparse(self.path).path == "/healthz":
+            return True
+        want = auth_expected()
+        if want is None:
+            return True
+        hdr = self.headers.get("Authorization", "")
+        got = b""
+        if hdr[:6].lower() == "basic ":
+            try:
+                got = base64.b64decode(hdr[6:].strip(), validate=True)
+            except Exception:
+                got = b""
+        if want and got and hmac.compare_digest(got, want):
+            return True
+        body = b'{"error":{"message":"authentication required"}}'
+        self.send_response(401)
+        self.send_header("WWW-Authenticate", f'Basic realm="{REALM}", charset="UTF-8"')
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+        return False
+
     # ---- GET -------------------------------------------------------------
     def do_GET(self):
+        if not self.authorized():
+            return
         u = urllib.parse.urlparse(self.path)
         q = urllib.parse.parse_qs(u.query)
         path = u.path
@@ -163,6 +206,8 @@ class Handler(BaseHTTPRequestHandler):
 
     # ---- POST /api/chat --------------------------------------------------
     def do_POST(self):
+        if not self.authorized():
+            return
         if urllib.parse.urlparse(self.path).path != "/api/chat":
             return self.send_json(404, {"error": {"message": "not found"}})
         n = int(self.headers.get("Content-Length") or 0)
@@ -242,6 +287,10 @@ class Handler(BaseHTTPRequestHandler):
 
 
 def main():
+    if auth_expected() is None:
+        sys.stderr.write("WARNING: no ROUTING_LAB_BASIC_AUTH_FILE; page is open to anyone who can reach it\n")
+    elif not auth_expected():
+        sys.stderr.write("ERROR: auth file unreadable; refusing all requests except /healthz\n")
     if not api_key():
         sys.stderr.write("WARNING: no OpenRouter key (OPENROUTER_API_KEY_FILE / OPENROUTER_API_KEY)\n")
     srv = ThreadingHTTPServer(("0.0.0.0", PORT), Handler)

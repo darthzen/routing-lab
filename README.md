@@ -27,6 +27,7 @@ latency, throughput and uptime. A comparison table ranks the lanes.
 |---|---|---|
 | `OPENROUTER_API_KEY_FILE` | unset | Path to a file holding the key (preferred) |
 | `OPENROUTER_API_KEY` | unset | Key in the environment (fallback) |
+| `ROUTING_LAB_BASIC_AUTH_FILE` | unset | File holding `user:password`; every path except `/healthz` then needs HTTP Basic auth. Unreadable file = all requests refused |
 | `ROUTING_LAB_PORT` | 8080 | Listen port |
 | `ROUTING_LAB_MAX_TOKENS_CAP` | 8192 | Hard cap on `max_tokens` per request |
 | `ROUTING_LAB_TITLE` / `ROUTING_LAB_REFERER` | | Sent as app attribution headers |
@@ -41,5 +42,5 @@ offline UI work: `OPENROUTER_BASE=http://127.0.0.1:9911 OPENROUTER_API_KEY=test-
 
 ## Deployment
 
-lab-fleet bundle `33-routing-lab` (namespace `routing-lab`), public at
-`https://or-demo.ash4d.com` through the Cloudflare tunnel (no Access; the key's credit limit caps spend).
+lab-fleet bundle `33-routing-lab` (namespace `routing-lab`), LAN-only at
+`https://routing-lab.ash4d.com` through Traefik.
